@@ -10,6 +10,29 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
 
+add_executable(motion_permit_node
+        src/motion_permit_node.cpp
+        main/motion_permit_main.cpp
+)
+
+target_include_directories( motion_permit_node PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+)
+
+target_compile_features(motion_permit_node PUBLIC c_std_99 cxx_std_17)
+
+ament_target_dependencies(
+        motion_permit_node
+        "rclcpp"
+        "sensor_msgs"
+
+)
+
+install(TARGETS motion_permit_node
+        DESTINATION lib/${PROJECT_NAME}
+)
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
