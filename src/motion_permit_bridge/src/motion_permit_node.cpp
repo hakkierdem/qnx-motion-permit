@@ -10,12 +10,45 @@
 MotionPermitNode :: MotionPermitNode() : Node("motion_permit_node") {
     RCLCPP_INFO(this->get_logger(), "Node created");
 
+    client_ = rclcpp_action::create_client<control_msgs::action::FollowJointTrajectory>(this, "/scaled_joint_trajectory_controller/follow_joint_trajectory");
+
+    goal_.trajectory.joint_names = {
+        "elbow_joint",
+        "shoulder_lift_joint",
+        "shoulder_pan_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint",
+    };
+
+    trajectory_msgs::msg::JointTrajectoryPoint point;
+    point.positions = {
+        1.0,
+        -1.5699999999999965,
+        6.07197511646317e-22,
+        -1.56999999999999,
+        -5.06858176087528e-15,
+        1.505607527014762e-21,
+    };
+    point.time_from_start.sec = 10;
+
+    goal_.trajectory.points = {point};
+
     if (Serve(PORT)) {
         timer_ = this->create_wall_timer(std::chrono::milliseconds(100), [this]() {
             receiveUdpSocket();
             if (last_packet_time_ && std::chrono::steady_clock::now() - *last_packet_time_ >= std::chrono::milliseconds(600)) {
                 printf("permit expired\n");
                 last_packet_time_.reset();
+            }
+            if (!goal_sent_ &&
+                client_->action_server_is_ready() &&
+                last_packet_time_ &&
+                std::chrono::steady_clock::now() - *last_packet_time_ < std::chrono::milliseconds(600)
+                )
+            {
+                goal_sent_ = true;
+                client_->async_send_goal(goal_);
             }
         });
     }

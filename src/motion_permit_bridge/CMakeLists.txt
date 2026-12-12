@@ -9,6 +9,8 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(sensor_msgs REQUIRED)
+find_package(control_msgs REQUIRED)
+find_package(rclcpp_action REQUIRED)
 
 add_executable(motion_permit_node
         src/motion_permit_node.cpp
@@ -26,7 +28,8 @@ ament_target_dependencies(
         motion_permit_node
         "rclcpp"
         "sensor_msgs"
-
+        "control_msgs"
+        "rclcpp_action"
 )
 
 install(TARGETS motion_permit_node

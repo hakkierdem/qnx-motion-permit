@@ -2,9 +2,10 @@
 #define QNX_HACKATHON_PROJECT_MOTION_PERMIT_NODE_HPP
 
 #include "rclcpp/rclcpp.hpp"
+#include "rclcpp_action/rclcpp_action.hpp"
 #include <chrono>
 #include <optional>
-
+#include <control_msgs/action/follow_joint_trajectory.hpp>
 
 class MotionPermitNode : public rclcpp::Node {
 
@@ -20,6 +21,11 @@ private:
     int fd_;
     rclcpp::TimerBase::SharedPtr timer_;
     std::optional<std::chrono::steady_clock::time_point> last_packet_time_;
+
+    rclcpp_action::Client<control_msgs::action::FollowJointTrajectory>::SharedPtr client_;
+    control_msgs::action::FollowJointTrajectory::Goal goal_;
+    bool goal_sent_ = false;
+
 };
 
 #endif //QNX_HACKATHON_PROJECT_MOTION_PERMIT_NODE_HPP
