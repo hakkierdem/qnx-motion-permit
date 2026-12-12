@@ -11,9 +11,13 @@ MotionPermitNode :: MotionPermitNode() : Node("motion_permit_node") {
     RCLCPP_INFO(this->get_logger(), "Node created");
 
     if (Serve(PORT)) {
-        timer_ = this->create_wall_timer(std::chrono::milliseconds(100), [this]()
-            {receiveUdpSocket();}
-            );
+        timer_ = this->create_wall_timer(std::chrono::milliseconds(100), [this]() {
+            receiveUdpSocket();
+            if (last_packet_time_ && std::chrono::steady_clock::now() - *last_packet_time_ >= std::chrono::milliseconds(600)) {
+                printf("permit expired\n");
+                last_packet_time_.reset();
+            }
+        });
     }
 }
 
@@ -67,6 +71,7 @@ void MotionPermitNode :: receiveUdpSocket() {
     int nbBytesReceived = recvfrom(fd_, buf, sizeof(buf)-1, MSG_DONTWAIT, (struct sockaddr *)&remoteAddress, &socketLength);
 
     if (nbBytesReceived > 0) {
+        last_packet_time_ = std::chrono::steady_clock::now();
         buf[nbBytesReceived] = '\0';
         printf("received message: \"%s\"\n", buf);
     }

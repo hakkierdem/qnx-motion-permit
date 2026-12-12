@@ -6,6 +6,9 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 
+#include <thread>
+#include <chrono>
+
 #define PORT 5000
 #define BUFFERSIZE  2048
 
@@ -32,14 +35,18 @@ int main() {
     socklen_t len = sizeof(servaddr);
 
     // Send message to server
-    ssize_t send_flag;
-    send_flag = sendto(sockfd, hello, strlen(hello), 0,
+    while (1) {
+        ssize_t send_flag;
+        send_flag = sendto(sockfd, hello, strlen(hello), 0,
            (const struct sockaddr *)&servaddr, sizeof(servaddr));
-    if (send_flag < 0) {
-        perror("sendto failed");
-        exit(EXIT_FAILURE);
+
+        if (send_flag < 0) {
+            perror("sendto failed");
+            exit(EXIT_FAILURE);
+        }
+        printf("Hello message sent.\n");
+        std::this_thread::sleep_until(std::chrono::steady_clock::now() + std::chrono::milliseconds(200));
     }
-    printf("Hello message sent.\n");
 
     // Close socket
     close(sockfd);
