@@ -4,10 +4,13 @@
 #include <chrono>
 #include <unistd.h>
 
+#define PORT 5000
+#define BUFFERSIZE 2048
+
 MotionPermitNode :: MotionPermitNode() : Node("motion_permit_node") {
     RCLCPP_INFO(this->get_logger(), "Node created");
 
-    if (Serve(5000)) {
+    if (Serve(PORT)) {
         timer_ = this->create_wall_timer(std::chrono::milliseconds(100), [this]()
             {receiveUdpSocket();}
             );
@@ -59,11 +62,12 @@ void MotionPermitNode :: receiveUdpSocket() {
 
     // Length of addresses is the length of the struct of type 'sockaddr'
     socklen_t socketLength = sizeof(remoteAddress);
-    unsigned char buf[2048];// receive buffer
+    unsigned char buf[BUFFERSIZE];// receive buffer
 
-    int nbBytesReceived = recvfrom(fd_, buf, sizeof(buf), MSG_DONTWAIT, (struct sockaddr *)&remoteAddress, &socketLength);
+    int nbBytesReceived = recvfrom(fd_, buf, sizeof(buf)-1, MSG_DONTWAIT, (struct sockaddr *)&remoteAddress, &socketLength);
 
     if (nbBytesReceived > 0) {
+        buf[nbBytesReceived] = '\0';
         printf("received message: \"%s\"\n", buf);
     }
 }
