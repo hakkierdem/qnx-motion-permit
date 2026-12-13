@@ -35,9 +35,15 @@ MotionPermitNode :: MotionPermitNode() : Node("motion_permit_node") {
     goal_.trajectory.points = {point};
 
     if (Serve(PORT)) {
-        timer_ = this->create_wall_timer(std::chrono::milliseconds(100), [this]() {
+        timer_ = this->create_wall_timer(std::chrono::milliseconds(100), [this]()
+        {
             receiveUdpSocket();
-            if (last_packet_time_ && std::chrono::steady_clock::now() - *last_packet_time_ >= std::chrono::milliseconds(600)) {
+            if (last_packet_time_ && std::chrono::steady_clock::now() - *last_packet_time_ >= std::chrono::milliseconds(600))
+            {
+                if (goal_handle_) {
+                    client_->async_cancel_goal(goal_handle_);
+                }
+
                 printf("permit expired\n");
                 last_packet_time_.reset();
             }
@@ -48,7 +54,47 @@ MotionPermitNode :: MotionPermitNode() : Node("motion_permit_node") {
                 )
             {
                 goal_sent_ = true;
-                client_->async_send_goal(goal_);
+
+                using JointClient = rclcpp_action::Client<control_msgs::action::FollowJointTrajectory>;
+
+                JointClient::SendGoalOptions options;
+                options.goal_response_callback =
+                    [this](JointClient::GoalHandle::SharedPtr goal_handle)
+                    {
+
+                        if (goal_handle) {
+                            goal_handle_ = goal_handle;
+                            RCLCPP_INFO(this->get_logger(), "Goal accepted");
+                        }
+                        else {
+                            RCLCPP_WARN(this->get_logger(), "Goal rejected");
+                        }
+                    };
+
+                options.result_callback =
+                    [this](const JointClient::WrappedResult & result) {
+                        goal_handle_.reset();
+                        switch (result.code) {
+
+                            case rclcpp_action::ResultCode::SUCCEEDED:
+                                RCLCPP_INFO(this->get_logger(), "Navigation succeeded");
+                                break;
+
+                            case rclcpp_action::ResultCode::ABORTED:
+                                RCLCPP_WARN(this->get_logger(), "Navigation aborted");
+                                break;
+
+                            case rclcpp_action::ResultCode::CANCELED:
+                                RCLCPP_INFO(this->get_logger(), "Navigation cancelled");
+                                break;
+
+                            default:
+                                RCLCPP_WARN(this->get_logger(), "Unknown navigation result");
+                                break;
+                        }
+                    };
+
+                client_->async_send_goal(goal_, options);
             }
         });
     }

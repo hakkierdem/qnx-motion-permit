@@ -25,6 +25,7 @@ private:
     rclcpp_action::Client<control_msgs::action::FollowJointTrajectory>::SharedPtr client_;
     control_msgs::action::FollowJointTrajectory::Goal goal_;
     bool goal_sent_ = false;
+    rclcpp_action::Client<control_msgs::action::FollowJointTrajectory>::GoalHandle::SharedPtr goal_handle_;
 
 };
 
