@@ -26,14 +26,14 @@ private:
         std::optional<double> elbow_velocity;
     };
 
-    bool Serve(int port);
-    void receiveUdpSocket();
+    bool bindPermitSocket();
+    void receivePermit();
     void recordJointState(const sensor_msgs::msg::JointState & message);
     void recordMeasurement(Clock::time_point time, std::string_view event,
         std::optional<double> elbow_velocity = std::nullopt);
     void saveMeasurements();
 
-    int fd_;
+    int fd_ = -1;
     rclcpp::TimerBase::SharedPtr timer_;
     std::optional<Clock::time_point> last_packet_time_;
 

@@ -1,16 +1,15 @@
 #include "motion_permit_node.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <iomanip>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <unistd.h>
 
-#define PORT 5000
-#define BUFFERSIZE 2048
-
 namespace {
+constexpr unsigned short PERMIT_PORT = 5000;
 constexpr auto PERMIT_DURATION = std::chrono::milliseconds(600);
 constexpr auto OBSERVATION_AFTER_EXPIRY = std::chrono::seconds(10);
 constexpr auto OBSERVATION_WITHOUT_EXPIRY = std::chrono::seconds(30);
@@ -50,10 +49,10 @@ MotionPermitNode :: MotionPermitNode()
 
     goal_.trajectory.points = {point};
 
-    if (Serve(PORT)) {
+    if (bindPermitSocket()) {
         timer_ = this->create_wall_timer(std::chrono::milliseconds(100), [this]()
         {
-            receiveUdpSocket();
+            receivePermit();
             const auto now = Clock::now();
             if (last_packet_time_ && now - *last_packet_time_ >= PERMIT_DURATION)
             {
@@ -145,58 +144,43 @@ MotionPermitNode :: ~MotionPermitNode() {
 
 }
 
-bool MotionPermitNode :: Serve(int port) {
-
-    struct sockaddr_in listenOnAddress;// our address
-
-    // create a UDP socket
-
-    if ((fd_ = socket(AF_INET, SOCK_DGRAM, 0)) < 0) {
-        perror("cannot create socket\n");
-        return 0;
+bool MotionPermitNode::bindPermitSocket() {
+    const int socket_fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (socket_fd < 0) {
+        std::perror("Opening permit receiver");
+        return false;
     }
-    RCLCPP_INFO(this->get_logger(), "Socket created");
 
-    // Populate the listenOnAddress struct.
-    memset((char *)&listenOnAddress, 0, sizeof(listenOnAddress));
-
-    listenOnAddress.sin_family = AF_INET;
-    listenOnAddress.sin_addr.s_addr = htonl(INADDR_ANY);
-    listenOnAddress.sin_port = htons(port);
-
-    // bind the socket to any valid IP address and a specific port
-    if (bind(fd_, (struct sockaddr *)&listenOnAddress, sizeof(listenOnAddress)) < 0) {
-        perror("bind failed");
-        close(fd_);
-        fd_ = -1;
-        return 0;
+    sockaddr_in local{};
+    local.sin_family = AF_INET;
+    local.sin_port = htons(PERMIT_PORT);
+    local.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (bind(socket_fd, reinterpret_cast<const sockaddr *>(&local), sizeof(local)) < 0) {
+        std::perror("Binding permit receiver");
+        close(socket_fd);
+        return false;
     }
-    RCLCPP_INFO(this->get_logger(), "Socket binded");
 
-    return 1;
+    fd_ = socket_fd;
+    RCLCPP_INFO(get_logger(), "Listening for permits on UDP port %u", static_cast<unsigned>(PERMIT_PORT));
+    return true;
 }
 
-void MotionPermitNode :: receiveUdpSocket() {
-
-    struct sockaddr_in remoteAddress;  // remote address
-
-    // Length of addresses is the length of the struct of type 'sockaddr'
-    socklen_t socketLength = sizeof(remoteAddress);
-    unsigned char buf[BUFFERSIZE];// receive buffer
-
-    int nbBytesReceived = recvfrom(fd_, buf, sizeof(buf)-1, MSG_DONTWAIT, (struct sockaddr *)&remoteAddress, &socketLength);
-
-    if (nbBytesReceived > 0) {
-        const auto now = Clock::now();
-        last_packet_time_ = now;
-        if (!measurement_start_) {
-            measurement_start_ = now;
-            measurement_end_ = now + OBSERVATION_WITHOUT_EXPIRY;
-        }
-        recordMeasurement(now, "qnx_packet");
-        buf[nbBytesReceived] = '\0';
-        printf("received message: \"%s\"\n", buf);
+void MotionPermitNode::receivePermit() {
+    char payload[2048];
+    const auto bytes = recv(fd_, payload, sizeof(payload), MSG_DONTWAIT);
+    if (bytes <= 0) {
+        return;
     }
+
+    const auto received_at = Clock::now();
+    last_packet_time_ = received_at;
+    if (!measurement_start_) {
+        measurement_start_ = received_at;
+        measurement_end_ = received_at + OBSERVATION_WITHOUT_EXPIRY;
+    }
+    recordMeasurement(received_at, "qnx_packet");
+    std::printf("Received permit: %.*s\n", static_cast<int>(bytes), payload);
 }
 
 void MotionPermitNode::recordJointState(const sensor_msgs::msg::JointState & message) {

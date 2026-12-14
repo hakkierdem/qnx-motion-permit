@@ -15,7 +15,7 @@ In Gazebo, the elbow reached the stop threshold **608 ms after the last QNX pack
 | Controller result and time after the last packet | `CANCELED` at 602 ms | `SUCCEEDED` at 6,052 ms |
 | **Last packet to measured stop** | **608 ms** | **6,085 ms** |
 
-Each column reports one trial with a manual interruption of the QNX sender. For elapsed times after the interruption, time zero is when the ROS 2 bridge processed the last UDP packet before permit expiry. The bridge timestamps events and incoming `/joint_states` samples using the same monotonic clock on Ubuntu. The measured stop is the first sample in a period of at least 200 ms during which every recorded `elbow_joint` speed stayed below 0.01 rad/s in magnitude. Times are rounded to the nearest millisecond.
+Each column reports one trial with a manual interruption of the QNX sender. These Gazebo trials were recorded before the UDP sender and receiver were updated. For elapsed times after the interruption, time zero is when the ROS 2 bridge processed the last UDP packet before permit expiry. The bridge timestamps events and incoming `/joint_states` samples using the same monotonic clock on Ubuntu. The measured stop is the first sample in a period of at least 200 ms during which every recorded `elbow_joint` speed stayed below 0.01 rad/s in magnitude. Times are rounded to the nearest millisecond.
 
 ## Build and run
 
@@ -75,3 +75,7 @@ ros2 run motion_permit_bridge motion_permit_node --ros-args -p auto_cancel:=fals
 ```
 
 Use `since_last_packet_ms` to align the two recordings at `last_qnx_packet`. Check the elbow speed near zero time in both files to confirm that both interruptions occurred while the joint was moving.
+
+## License
+
+The project source is available under the [MIT License](LICENSE). The QNX SDK, ROS 2, and Universal Robots simulator are installed separately and are subject to their respective license terms.
